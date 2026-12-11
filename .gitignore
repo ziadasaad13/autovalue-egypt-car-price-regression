@@ -1,0 +1,14 @@
+# Study PDF excluded from public repo as requested
+Used_Car_Price_Regression_Guide.pdf
+*.pdf
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Local Vercel state
+.vercel/

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoValue Egypt | نظام تسعير السيارات المستعملة بالذكاء الاصطناعي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">AV</span>
+        <span>AutoValue Egypt</span>
+      </a>
+
+      <ul class="nav-links">
+        <li><a href="#predictor">حاسبة التسعير</a></li>
+        <li><a href="#gallery">دليل الموديلات والفئات</a></li>
+        <li><a href="#models">الخوارزميات والنتائج</a></li>
+        <li><a href="#analytics">الرسومات البيانية</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <span class="accuracy-pill" id="nav-accuracy">R² — | Log R² —</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="hero-eyebrow">تطبيق تعلّم آلي لتقييم أسعار السيارات — Regression ML</span>
+          <h1>تسعير ذكي ودقيق لـ <span>السيارات المستعملة</span> في السوق المصري</h1>
+          <p class="hero-desc">
+            منصة تحليل وتقييم تعتمد على بيانات حقيقية من سوق السيارات المصري بعد التنظيف وهندسة الخصائص،
+            مع مقارنة شاملة لخوارزميات الانحدار لاختيار النموذج الأعلى دقة واستقراراً.
+          </p>
+          <div class="hero-cta">
+            <a href="#predictor" class="btn btn-primary">احسب سعر سيارتك الآن</a>
+            <a href="#gallery" class="btn btn-outline">تصفح الموديلات والفئات</a>
+            <a href="#models" class="btn btn-outline">مقارنة الخوارزميات</a>
+          </div>
+          <div class="kpi-strip">
+            <div class="kpi-card">
+              <div class="kpi-label">إعلانات السيارات النظيفة</div>
+              <div class="kpi-value num" id="kpi-rows">20,436</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">الماركات / الموديلات</div>
+              <div class="kpi-value num" id="kpi-cats">99 / 834</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">دقة المقياس اللوغاريتمي (Log R²)</div>
+              <div class="kpi-value accent num" id="kpi-logr2">—</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">دقة السعر الفعلي (Test R²)</div>
+              <div class="kpi-value accent num" id="kpi-r2">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Predictor -->
+    <section class="section" id="predictor">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">حاسبة التسعير الفوري للسيارات</h2>
+            <p class="section-sub">
+              اختر مواصفات السيارة أو اختر من الموديلات الشائعة لعرض السعر التقديري ومقارنته بمتوسط السوق الحقيقي.
+            </p>
+          </div>
+        </div>
+
+        <div class="preset-bar" id="preset-bar">
+          <span class="preset-label">سيارات شائعة:</span>
+          <button type="button" class="chip-btn" data-preset="sunny">Nissan Sunny 2022</button>
+          <button type="button" class="chip-btn" data-preset="sportage">Kia Sportage 2021</button>
+          <button type="button" class="chip-btn" data-preset="corolla">Toyota Corolla 2018</button>
+          <button type="button" class="chip-btn" data-preset="mercedes">Mercedes C 180 2020</button>
+          <button type="button" class="chip-btn" data-preset="verna">Hyundai Verna 2014</button>
+        </div>
+
+        <div class="predictor-grid">
+          <form class="card" id="predict-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="make">الماركة (Make)</label>
+                <select id="make" name="make" required></select>
+              </div>
+
+              <div class="field">
+                <label for="model">الموديل (Model)</label>
+                <select id="model" name="model" required></select>
+              </div>
+
+              <div class="field full">
+                <label for="year">
+                  <span>سنة الصنع (Year)</span>
+                  <span class="num" id="year-display">2020</span>
+                </label>
+                <input type="range" id="year" name="year" min="1980" max="2024" value="2020" />
+              </div>
+
+              <div class="field full">
+                <label for="mileage">
+                  <span>عداد الكيلومترات (Mileage KM)</span>
+                  <span class="num" id="mileage-display">85,000 km</span>
+                </label>
+                <input type="number" id="mileage" name="mileage" min="0" max="600000" step="1000" value="85000" required />
+                <div class="quick-km">
+                  <button type="button" class="chip-btn km-chip" data-km="0">زيرو (0 كم)</button>
+                  <button type="button" class="chip-btn km-chip" data-km="40000">40,000 كم</button>
+                  <button type="button" class="chip-btn km-chip" data-km="85000">85,000 كم</button>
+                  <button type="button" class="chip-btn km-chip" data-km="140000">140,000 كم</button>
+                  <button type="button" class="chip-btn km-chip" data-km="200000">200,000 كم</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="city">المدينة (City)</label>
+                <select id="city" name="city" required></select>
+              </div>
+
+              <div class="field">
+                <label for="color">اللون (Color)</label>
+                <select id="color" name="color" required></select>
+              </div>
+
+              <div class="field full">
+                <label>الكماليات والتجهيزات (Options)</label>
+                <div class="options-grid">
+                  <label class="toggle-pill">
+                    <input type="checkbox" id="automatic" checked />
+                    <span>ناقل أوتوماتيك (Automatic)</span>
+                  </label>
+                  <label class="toggle-pill">
+                    <input type="checkbox" id="ac" checked />
+                    <span>تكييف (Air Conditioner)</span>
+                  </label>
+                  <label class="toggle-pill">
+                    <input type="checkbox" id="power_steering" checked />
+                    <span>باور ستيرنج (Power Steering)</span>
+                  </label>
+                  <label class="toggle-pill">
+                    <input type="checkbox" id="remote_control" checked />
+                    <span>ريموت كنترول (Remote)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field full">
+                <button type="submit" class="btn btn-primary" id="predict-submit">
+                  احسب السعر التقديري الآن
+                </button>
+              </div>
+            </div>
+            <div class="error-banner" id="form-error" role="alert"></div>
+          </form>
+
+          <aside class="card result-card" aria-live="polite">
+            <div class="result-top-banner">
+              <span class="result-badge-inline" id="result-segment-badge">فئة سيدان</span>
+              <h3 class="result-car-title" id="result-car-title">Nissan Sunny (2020)</h3>
+              <p class="result-car-meta" id="result-car-meta">85,000 كم • أوتوماتيك • Cairo • Silver</p>
+            </div>
+            <div class="result-body">
+              <div class="price-box">
+                <div class="price-box-label">السعر التقديري المتوقع (Model Prediction)</div>
+                <div class="price-box-main"><span class="num" id="predicted-price">—</span> <small>ج.م</small></div>
+                <div class="price-range">
+                  النطاق السعري العادل المتوقع:
+                  <span class="num" id="price-range">—</span> ج.م
+                </div>
+              </div>
+
+              <div class="market-stats">
+                <div class="mini-stat">
+                  <span>وسيط سعر الموديل بالسوق</span>
+                  <strong id="market-median">—</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>عدد إعلانات الموديل بالداتا</span>
+                  <strong id="market-count">—</strong>
+                </div>
+              </div>
+
+              <div class="selected-options" id="result-options"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Photo-Free Car Models & Categories Directory -->
+    <section class="section section-alt" id="gallery">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">دليل الموديلات والفئات في السوق المصري</h2>
+            <p class="section-sub" id="gallery-subtitle">
+              أشهر الموديلات مرتبة حسب الاسم والفئة وإحصائيات أسعارها الحقيقية — اضغط على أي سيارة لتجربة تسعيرها مباشرة.
+            </p>
+          </div>
+          <div class="gallery-controls" style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
+            <input
+              type="search"
+              id="gallery-search"
+              placeholder="ابحث بالماركة أو الموديل..."
+              style="background:var(--bg-input);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:0.55rem 0.9rem;font-family:inherit;min-width:220px;"
+            />
+          </div>
+        </div>
+
+        <div class="preset-bar" id="segment-filters">
+          <button type="button" class="chip-btn active" data-segment="all">الكل</button>
+          <button type="button" class="chip-btn" data-segment="سيدان">سيدان</button>
+          <button type="button" class="chip-btn" data-segment="SUV">SUV وكروس أوفر</button>
+          <button type="button" class="chip-btn" data-segment="هاتشباك">هاتشباك</button>
+          <button type="button" class="chip-btn" data-segment="عائلية">عائلية</button>
+          <button type="button" class="chip-btn" data-segment="سيارات فاخرة">سيارات فاخرة</button>
+        </div>
+
+        <div class="gallery-grid" id="gallery-grid"></div>
+        <div style="text-align:center; margin-top:1.5rem;">
+          <button type="button" class="btn btn-outline" id="toggle-gallery-btn" style="display:none;">
+            عرض كل الموديلات
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Algorithms & Comparison -->
+    <section class="section" id="models">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">مقارنة خوارزميات التعلّم الآلي ونسب الدقة</h2>
+            <p class="section-sub">
+              تم تدريب ومقارنة 9 خوارزميات باستخدام <span class="num">5-Fold Cross-Validation</span> على 80% من البيانات واختبارها على 20% محجوزة تماماً.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الخوارزمية (Model)</th>
+                <th>CV R² (المتوسط)</th>
+                <th>Train R²</th>
+                <th>Test R²</th>
+                <th>Log R² (الدقة النسبية)</th>
+                <th>متوسط الخطأ (MAE)</th>
+                <th>RMSE</th>
+                <th>الخطأ النسبي (MdAPE)</th>
+              </tr>
+            </thead>
+            <tbody id="models-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="algo-grid">
+          <article class="algo-card">
+            <h3>1. Poly(2) + Ridge &amp; Regularisation</h3>
+            <p>
+              توسيع المزايا الرقمية للدرجة الثانية مع تنظيم <strong>Ridge (L2)</strong> و<strong>Lasso (L1)</strong> و<strong>ElasticNet</strong> لضبط الأوزان ومنع الـ Overfitting الناتج عن تعدد الموديلات.
+            </p>
+          </article>
+          <article class="algo-card">
+            <h3>2. Decision Tree &amp; Random Forest</h3>
+            <p>
+              التدرج من شجرة قرار واحدة إلى غابات عشوائية (<strong>Random Forest</strong> و<strong>Extra Trees</strong>) تجمع مئات الأشجار لتقليل التباين ورفع استقرار التوقع.
+            </p>
+          </article>
+          <article class="algo-card">
+            <h3>3. Gradient Boosting (XGBoost &amp; HistGBM)</h3>
+            <p>
+              بناء أشجار متتابعة تتعلم تصحيح أخطاء الأشجار السابقة مع <code>TargetEncoder</code> لتحويل أسماء الماركات والموديلات بكفاءة عالية.
+            </p>
+          </article>
+          <article class="algo-card">
+            <h3>4. Voting Ensemble (النموذج الفائز)</h3>
+            <p>
+              يدمج توقعات <strong>XGBoost + HistGBM + Poly(2) Ridge</strong> للجمع بين قوة العلاقات غير الخطية واستقرار الانحدار المنظم، محققاً أعلى دقة وأقل خطأ.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Analytics -->
+    <section class="section section-alt" id="analytics">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">الرسومات البيانية والتحليل البصري</h2>
+            <p class="section-sub">اضغط على أي رسم بياني لتكبيره وفحص التفاصيل.</p>
+          </div>
+        </div>
+
+        <div class="plots-grid">
+          <div class="plot-card">
+            <img src="/plots/model_comparison.png" alt="مقارنة دقة الخوارزميات" class="zoomable-plot" />
+            <h3>مقارنة أداء الخوارزميات</h3>
+            <p>ترتيب جميع النماذج حسب معامل التحديد R² ومتوسط الخطأ المطلق MAE على بيانات الاختبار.</p>
+          </div>
+          <div class="plot-card">
+            <img src="/plots/actual_vs_predicted.png" alt="السعر الفعلي مقابل المتوقع" class="zoomable-plot" />
+            <h3>السعر الفعلي مقابل السعر المتوقع</h3>
+            <p>تطابق النقاط حول الخط المثالي (y = x) يوضح كفاءة النموذج عبر الشرائح السعرية.</p>
+          </div>
+          <div class="plot-card">
+            <img src="/plots/residuals_analysis.png" alt="تحليل البواقي وتوزيع الأخطاء" class="zoomable-plot" />
+            <h3>تحليل البواقي وتوزيع الأخطاء</h3>
+            <p>تمركز الأخطاء حول الصفر يؤكد عدم وجود انحياز منتظم (Bias) في التوقعات.</p>
+          </div>
+          <div class="plot-card">
+            <img src="/plots/top_brands_median_price.png" alt="متوسط أسعار أشهر 12 ماركة" class="zoomable-plot" />
+            <h3>الوسيط السعري لأشهر 12 ماركة</h3>
+            <p>تفاوت الأسعار بين الفئات الاقتصادية والسيارات الأوروبية والـ SUV في السوق المصري.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      AutoValue Egypt — نظام تسعير السيارات المستعملة في السوق المصري بالذكاء الاصطناعي (Regression ML)
+    </div>
+  </footer>
+
+  <div class="modal" id="img-modal" aria-hidden="true">
+    <img id="modal-img" src="" alt="عرض مكبر للرسم البياني" />
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
