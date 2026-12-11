@@ -71,13 +71,13 @@
 ## 5. هيكل الملفات والمجلدات
 
 ```text
+├── index.html                     # واجهة الموقع التفاعلية (تعمل على Flask وGitHub Pages مباشرة)
+├── .nojekyll                      # ملف تفعيل العرض المباشر للملفات الساكنة على GitHub Pages
 ├── web_app.py                     # خادم Flask والـ REST API (/api/metadata, /api/predict, /api/gallery)
-├── api/index.py                   # نقطة الدخول لنشر الموقع على Vercel
-├── vercel.json                    # إعدادات التوجيه لـ Vercel Serverless Functions
-├── templates/index.html           # واجهة الموقع التفاعلية (RTL Arabic UI)
 ├── static/
 │   ├── css/style.css              # تصميم الواجهة الداكن المتجاوب
-│   └── js/app.js                  # منطق التفاعل والـ API والفلترة
+│   ├── js/app.js                  # منطق التفاعل + دعم التشغيل الساكن والـ API التلقائي
+│   └── data/                      # بيانات JSON وأوزان النموذج للتشغيل المباشر على GitHub Pages
 ├── car_price_regression.ipynb     # نوتبوك تفاعلي مبسّط ومنفّذ بالكامل (EDA + Regularisation + 9 Models)
 ├── features.py                    # وحدة هندسة الخصائص الموحدة والتحقق من المدخلات
 ├── clean_data.py                  # سكريبت تنظيف البيانات الخام

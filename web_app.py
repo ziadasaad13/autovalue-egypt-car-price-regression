@@ -35,7 +35,7 @@ HATCHBACK_KEYWORDS = (
 )
 FAMILY_KEYWORDS = ("carens", "matrix", "ertiga", "avanza", "innova", "touran", "zafira", "jogger")
 
-app = Flask(__name__, template_folder="templates", static_folder="static")
+app = Flask(__name__, template_folder=".", static_folder="static")
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
@@ -61,7 +61,7 @@ def classify_segment(make: str, model: str) -> str:
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    return send_from_directory(BASE_DIR, "index.html")
 
 
 @app.get("/plots/<path:filename>")

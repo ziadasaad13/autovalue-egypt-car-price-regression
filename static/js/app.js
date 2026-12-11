@@ -6,14 +6,122 @@ const PRESETS = {
   verna: { make: "Hyundai", model: "Verna", year: 2014, mileage: 190000, city: "Cairo", color: "White", auto: false },
 };
 
+const LUXURY_MAKES = new Set([
+  "Mercedes", "BMW", "Porsche", "Audi", "Lexus", "Land Rover", "Jaguar", "Volvo", "Maserati",
+]);
+const SUV_KEYWORDS = [
+  "sportage", "tucson", "tiguan", "cayenne", "range rover", "qashqai", "kuga",
+  "x3", "x5", "glc", "g class", "captiva", "ix35", "kadjar", "duster", "compass",
+  "grand cherokee", "pajero", "fortuner", "cx", "rav", "cr-v", "x-trail",
+  "3008", "5008", "2008", "tiggo", "kodiaq", "zs", "rush", "juke", "ecosport",
+  "terios", "crv", "rx", "lx", "x1", "x4", "x6", "q3", "q5", "q7", "glk", "gla",
+];
+const HATCHBACK_KEYWORDS = [
+  "picanto", "swift", "alto", "ibiza", "golf", "punto", "yaris", "i10", "spark",
+  "sandero", "clio", "208", "308", "corsa", "fabia", "leon", "march", "tiida",
+  "getz", "i20", "uno", "panda", "polo", "a1", "a3", "116", "118",
+];
+const FAMILY_KEYWORDS = ["carens", "matrix", "ertiga", "avanza", "innova", "touran", "zafira", "jogger"];
+
 let metaCache = null;
 let galleryItems = [];
+let ridgeModel = null;
+let staticMode = false;
 let activeSegment = "all";
 let searchQuery = "";
 let showAllGallery = false;
 
 function fmtNum(n) {
   return Number(n).toLocaleString("en-US");
+}
+
+function classifySegmentLocal(make, model) {
+  const m = String(model).trim().toLowerCase();
+  if (SUV_KEYWORDS.some((kw) => m.includes(kw))) return "فئة SUV وكروس أوفر";
+  if (LUXURY_MAKES.has(String(make).trim())) return "فئة سيارات فاخرة";
+  if (FAMILY_KEYWORDS.some((kw) => m.includes(kw))) return "فئة عائلية";
+  if (HATCHBACK_KEYWORDS.some((kw) => m.includes(kw))) return "فئة هاتشباك";
+  return "فئة سيدان";
+}
+
+function predictStaticRidge(payload) {
+  const m = ridgeModel;
+  const refYear = m.reference_year || 2024;
+  const year = Number(payload.year);
+  const mileage = Math.max(0, Number(payload.mileage_km));
+  const carAge = Math.max(0, refYear - year);
+  const make = String(payload.make).trim();
+  const model = String(payload.model).trim();
+  const city = String(payload.city).trim();
+  const color = String(payload.color).trim();
+
+  const numMap = {
+    Year: year,
+    Car_Age: carAge,
+    Mileage_KM: mileage,
+    Log_Mileage: Math.log1p(mileage),
+    KM_Per_Year: mileage / (carAge + 1.0),
+    Is_Zero_KM: mileage <= 1000 ? 1 : 0,
+    Options_Count: payload.automatic + payload.ac + payload.power_steering + payload.remote_control,
+    Automatic_Transmission: payload.automatic,
+    Air_Conditioner: payload.ac,
+    Power_Steering: payload.power_steering,
+    Remote_Control: payload.remote_control,
+  };
+
+  const x1 = m.num_cols.map((c, i) => (numMap[c] - m.scaler1_mean[i]) / m.scaler1_scale[i]);
+  const polyVals = m.poly_powers.map((pw) => {
+    let prod = 1.0;
+    for (let i = 0; i < pw.length; i++) {
+      if (pw[i] === 1) prod *= x1[i];
+      else if (pw[i] === 2) prod *= x1[i] * x1[i];
+      else if (pw[i] > 2) prod *= Math.pow(x1[i], pw[i]);
+    }
+    return prod;
+  });
+
+  let score = m.intercept;
+  for (let i = 0; i < polyVals.length; i++) {
+    const x2 = (polyVals[i] - m.scaler2_mean[i]) / m.scaler2_scale[i];
+    score += x2 * m.num_weights[i];
+  }
+
+  const makeModel = `${make} | ${model}`;
+  const catMap = {
+    Make: make,
+    Model: model,
+    Make_Model: makeModel,
+    Make_Era: `${make} | ${Math.floor(year / 5) * 5}`,
+    Model_Era: `${makeModel} | ${Math.floor(year / 3) * 3}`,
+    City: city,
+    Color: color,
+  };
+
+  for (const col of m.cat_cols) {
+    const key = `${col}_${catMap[col]}`;
+    const infreq = `${col}_infrequent_sklearn`;
+    if (Object.prototype.hasOwnProperty.call(m.cat_weights, key)) {
+      score += m.cat_weights[key];
+    } else if (Object.prototype.hasOwnProperty.call(m.cat_weights, infreq)) {
+      score += m.cat_weights[infreq];
+    }
+  }
+
+  const pred = Math.max(0, Math.round(Math.expm1(score)));
+  const marketKey = `${make}|${model}`;
+  const lookup =
+    (metaCache &&
+      metaCache.market_lookup &&
+      (metaCache.market_lookup[marketKey] || metaCache.market_lookup[makeModel])) ||
+    null;
+  return {
+    predicted_price_egp: pred,
+    price_range_low: Math.round((pred * 0.88) / 100) * 100,
+    price_range_high: Math.round((pred * 1.12) / 100) * 100,
+    segment_label: classifySegmentLocal(make, model),
+    market_count: lookup ? lookup[0] : 0,
+    market_median_egp: lookup ? lookup[1] : null,
+  };
 }
 
 function setSelectOptions(selectEl, items, preferred) {
@@ -75,18 +183,28 @@ async function runPrediction() {
     remote_control: document.getElementById("remote_control").checked ? 1 : 0,
   };
 
+  if (payload.mileage_km < 0 || payload.mileage_km > 1500000 || Number.isNaN(payload.mileage_km)) {
+    showError("يرجى إدخال عدد كيلومترات صحيح بين 0 و 1,500,000 كم.");
+    return;
+  }
+
   submitBtn.disabled = true;
   submitBtn.textContent = "جاري حساب السعر...";
 
   try {
-    const res = await fetch("/api/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || "تعذر حساب السعر.");
+    let data;
+    if (staticMode) {
+      data = predictStaticRidge(payload);
+    } else {
+      const res = await fetch("api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "تعذر حساب السعر.");
+      }
     }
 
     document.getElementById("result-segment-badge").textContent = data.segment_label;
@@ -217,11 +335,39 @@ function applyPreset(p) {
   runPrediction();
 }
 
-async function initApp() {
-  const [metaRes, galRes] = await Promise.all([fetch("/api/metadata"), fetch("/api/gallery")]);
+async function loadAppData() {
+  const forceStatic =
+    window.location.hostname.endsWith("github.io") || window.location.protocol === "file:";
+  if (!forceStatic) {
+    try {
+      const metaRes = await fetch("api/metadata");
+      const ct = metaRes.headers.get("content-type") || "";
+      if (metaRes.ok && ct.includes("application/json")) {
+        metaCache = await metaRes.json();
+        const galRes = await fetch("api/gallery");
+        const galData = await galRes.json();
+        galleryItems = galData.items || [];
+        staticMode = false;
+        return;
+      }
+    } catch {
+      // Fall through to static GitHub Pages mode
+    }
+  }
+  staticMode = true;
+  const [metaRes, galRes, modelRes] = await Promise.all([
+    fetch("static/data/metadata.json"),
+    fetch("static/data/gallery.json"),
+    fetch("static/data/ridge_model.json"),
+  ]);
   metaCache = await metaRes.json();
   const galData = await galRes.json();
   galleryItems = galData.items || [];
+  ridgeModel = await modelRes.json();
+}
+
+async function initApp() {
+  await loadAppData();
 
   document.getElementById("kpi-rows").textContent = fmtNum(metaCache.stats.clean_rows);
   document.getElementById("kpi-cats").textContent = `${metaCache.stats.makes_count} / ${metaCache.stats.models_count}`;
